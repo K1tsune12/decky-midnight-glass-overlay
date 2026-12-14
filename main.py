@@ -21,8 +21,27 @@ CHECK_SECONDS = 2.0
 _HEX = re.compile(r"^[0-9a-fA-F]{6}$")
 
 
+# mangoapp found by the last scan: (pid, config path). The loop below runs every
+# CHECK_SECONDS, and a scan of /proc costs ~15 ms while a Proton game runs
+# (measured on a Steam Deck), so the scan only runs again once that mangoapp
+# is gone. Checking one PID costs ~0.03 ms.
+_mangoapp: tuple[int, str] | None = None
+
+
+def _is_mangoapp(pid: int) -> bool:
+    try:
+        with open(f"/proc/{pid}/comm") as f:
+            return f.read().strip() == "mangoapp"
+    except OSError:
+        return False
+
+
 def _find_config() -> str | None:
     """Path of the config file mangoapp is using, or None."""
+    global _mangoapp
+    if _mangoapp is not None and _is_mangoapp(_mangoapp[0]):
+        return _mangoapp[1]
+    _mangoapp = None
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
             continue
@@ -33,11 +52,21 @@ def _find_config() -> str | None:
             with open(f"/proc/{pid}/environ", "rb") as f:
                 for entry in f.read().split(b"\0"):
                     if entry.startswith(b"MANGOHUD_CONFIGFILE="):
-                        return entry.split(b"=", 1)[1].decode()
+                        path = entry.split(b"=", 1)[1].decode()
+                        _mangoapp = (int(pid), path)
+                        return path
         except OSError:
             continue
     files = sorted(glob.glob("/tmp/mangohud.*"), key=os.path.getmtime, reverse=True)
     return files[0] if files else None
+
+
+def _signature(path: str) -> tuple | None:
+    try:
+        st = os.stat(path)
+        return (path, st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
 
 
 def _strip_block(text: str) -> str:
@@ -57,6 +86,9 @@ def _strip_block(text: str) -> str:
 class Plugin:
     _style: dict | None = None
     _task: asyncio.Task | None = None
+    # (file signature, style) of the last time the file was known to be right:
+    # while neither changes there is nothing to read or write.
+    _applied: tuple | None = None
 
     async def _main(self):
         self._task = asyncio.get_event_loop().create_task(self._keep_applied())
@@ -71,6 +103,9 @@ class Plugin:
         path = _find_config()
         if not path or not os.path.exists(path):
             return False
+        sig = _signature(path)
+        if sig is not None and self._applied == (sig, style):
+            return True
         try:
             with open(path) as f:
                 current = f.read()
@@ -88,6 +123,7 @@ class Plugin:
             if text != current:
                 with open(path, "w") as f:
                     f.write(text)
+            self._applied = (_signature(path), dict(style) if style else None)
             return True
         except OSError as e:
             decky.logger.error(f"failed to update {path}: {e}")
