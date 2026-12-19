@@ -17,7 +17,29 @@
 // its own, usually lighter, radius: gamescope blurs the whole game, not just
 // the area behind the toast.
 
-import { findModuleExport } from '@decky/ui';
+import * as DeckyUI from '@decky/ui';
+
+type Filter = (e: any) => boolean;
+
+// Steam clients built with webpack expose these objects as module exports.
+// The ESModule client (December 2026) keeps them as top-level variables of a
+// module scope instead, which newer Decky builds search with findVar. Try the
+// export lookup first, then the scope lookup when the loader offers it.
+function findSteamObject(filter: Filter): any {
+  const ui = DeckyUI as any;
+  try {
+    const hit = ui.findModuleExport?.(filter);
+    if (hit) return hit;
+  } catch (e) {
+    console.debug('[midnight-glass-overlay] export lookup failed', e);
+  }
+  try {
+    return ui.findVar?.(filter);
+  } catch (e) {
+    console.debug('[midnight-glass-overlay] scope lookup failed', e);
+  }
+  return undefined;
+}
 
 interface BlurParams {
   mode: number;
@@ -82,8 +104,8 @@ export class GameBlur {
   /** Finds Steam's gamescope service and blur store. Returns false if missing. */
   init(): boolean {
     try {
-      this.service = findModuleExport(isGamescopeService) as GamescopeService | undefined;
-      this.store = findModuleExport(isBlurStore) as BlurStore | undefined;
+      this.service = findSteamObject(isGamescopeService) as GamescopeService | undefined;
+      this.store = findSteamObject(isBlurStore) as BlurStore | undefined;
     } catch (e) {
       console.error('[midnight-glass-overlay] module lookup failed', e);
     }
