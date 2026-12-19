@@ -61,6 +61,10 @@ const BLUR_MODE_OFF = 0;
 const BLUR_MODE_BEHIND_STEAM = 1;
 const FADE_MS = 300;
 const MENU_POLL_MS = 250;
+// The plugin can load before Steam has evaluated the modules that hold the blur
+// objects, so a failed lookup is retried for a while before giving up.
+const LOOKUP_RETRY_MS = 1000;
+const LOOKUP_ATTEMPTS = 30;
 
 // Steam's window composition modes (main window): 0 Hidden, 1 Notification,
 // 2 Overlay, 3 Opaque, 4 OverlayKeyboard. Anything above Hidden means Steam is
@@ -100,9 +104,34 @@ export class GameBlur {
   private toastRadius = 8;
   private over: OverGame = 'menu';
   private poll?: ReturnType<typeof setInterval>;
+  private retry?: ReturnType<typeof setTimeout>;
+  private disposed = false;
 
-  /** Finds Steam's gamescope service and blur store. Returns false if missing. */
-  init(): boolean {
+  /** Hooks Steam's blur, retrying for a while if its objects are not there yet. */
+  init() {
+    this.tryInit(1);
+  }
+
+  private tryInit(attempt: number) {
+    this.retry = undefined;
+    if (this.disposed) return;
+    if (this.hook()) {
+      if (attempt > 1) console.info('[midnight-glass-overlay] gamescope blur found on attempt', attempt);
+      this.reapply();
+      return;
+    }
+    if (attempt < LOOKUP_ATTEMPTS) {
+      this.retry = setTimeout(() => this.tryInit(attempt + 1), LOOKUP_RETRY_MS);
+      return;
+    }
+    console.warn('[midnight-glass-overlay] gamescope blur not available', {
+      service: !!this.service,
+      store: !!this.store,
+    });
+  }
+
+  /** Finds Steam's gamescope service and blur store and patches the store. */
+  private hook(): boolean {
     try {
       this.service = findSteamObject(isGamescopeService) as GamescopeService | undefined;
       this.store = findSteamObject(isBlurStore) as BlurStore | undefined;
@@ -110,10 +139,7 @@ export class GameBlur {
       console.error('[midnight-glass-overlay] module lookup failed', e);
     }
     if (!this.service || !this.store) {
-      console.warn('[midnight-glass-overlay] gamescope blur not available', {
-        service: !!this.service,
-        store: !!this.store,
-      });
+      this.store = undefined;
       return false;
     }
 
@@ -157,6 +183,9 @@ export class GameBlur {
   }
 
   dispose() {
+    this.disposed = true;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = undefined;
     if (this.poll) clearInterval(this.poll);
     this.poll = undefined;
     if (!this.store) return;
