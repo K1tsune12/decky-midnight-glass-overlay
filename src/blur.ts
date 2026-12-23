@@ -7,8 +7,14 @@
 // game while Steam is drawn on top of it, so it is exactly "blur behind menus".
 //
 // We override that store's ApplyBlurState on the instance: when Steam itself
-// wants blur (or wants it suppressed) we defer to the original; otherwise we
-// keep mode 1 with the user's radius instead of turning blur off.
+// wants blur we defer to the original; otherwise we keep mode 1 with the
+// user's radius instead of turning blur off.
+//
+// Steam also sets m_bForceSuppressBlur whenever the display is external (a TV
+// or a monitor; the Deck's own screen never is), which turns every blur off,
+// its own included. While the plugin is on we ignore that flag, so the blur
+// works on a TV and on a docked Deck too. Blurring a 4K game costs some frames
+// while the blur is on, which by default is only while Steam draws over it.
 //
 // Mode 1 also blurs the game behind gamescope's own overlays, like the
 // performance overlay (MangoHud). With "blur while playing" off, blur is only
@@ -60,6 +66,8 @@ interface BlurStore {
 const BLUR_MODE_OFF = 0;
 const BLUR_MODE_BEHIND_STEAM = 1;
 const FADE_MS = 300;
+// What Steam's own store sends when it wants blur.
+const STEAM_RADIUS = 32;
 const MENU_POLL_MS = 250;
 // The plugin can load before Steam has evaluated the modules that hold the blur
 // objects, so a failed lookup is retried for a while before giving up.
@@ -147,12 +155,21 @@ export class GameBlur {
     const original = Object.getPrototypeOf(this.store).ApplyBlurState as () => void;
     const self = this;
     this.store.ApplyBlurState = function (this: BlurStore) {
+      if (!self.enabled) return original.call(this);
+      if (this.m_nBlurRefCount > 0) {
+        if (!this.m_bForceSuppressBlur) return original.call(this);
+        // Steam wants its blur but suppresses it on an external display.
+        void service.SetBlurParams({
+          mode: BLUR_MODE_BEHIND_STEAM,
+          radius: STEAM_RADIUS,
+          fade_duration_ms: FADE_MS,
+        });
+        return;
+      }
       const toast = self.over === 'toast';
       const radius = toast ? self.toastRadius : self.radius;
-      const wanted = self.enabled && radius > 0 && (self.whilePlaying || self.over !== 'none');
-      if (!wanted || this.m_bForceSuppressBlur || this.m_nBlurRefCount > 0) {
-        return original.call(this);
-      }
+      const wanted = radius > 0 && (self.whilePlaying || self.over !== 'none');
+      if (!wanted) return original.call(this);
       void service.SetBlurParams({
         mode: BLUR_MODE_BEHIND_STEAM,
         radius,
