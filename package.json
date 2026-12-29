@@ -1,6 +1,6 @@
 {
   "name": "decky-midnight-glass-overlay",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "description": "Blur the game behind Steam menus and tweak the Kitsune Midnight Glass theme from the Quick Access Menu",
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "blur",
     "theme"
   ],
+  "repository": "https://github.com/K1tsune12/decky-midnight-glass-overlay",
   "license": "BSD-3-Clause",
   "devDependencies": {
     "@decky/rollup": "^1.0.1",
