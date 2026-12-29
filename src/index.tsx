@@ -56,7 +56,11 @@ const PROTONDB_GROUP: { title: Key; patches: string[] } = {
 };
 const IN_GAME_GROUP: { title: Key; patches: string[] } = {
   title: 'group.inGame',
-  patches: ['In-Game Menu Style', 'In-Game Bars Follow Menus', 'In-Game Dim'],
+  patches: ['In-Game Menu Style', 'In-Game Bars Follow Menus', 'In-Game Dim', 'In-Game Dim Color'],
+};
+const GAME_PAGE_GROUP: { title: Key; patches: string[] } = {
+  title: 'group.gamePage',
+  patches: ['Play Bar Style', 'Play Bar Opacity', 'Play Bar Blur Strength', 'Play Bar Blur Edge', 'Play Bar Tint'],
 };
 
 
@@ -241,6 +245,7 @@ function SettingsPanel() {
       </PanelSection>
 
       {group(IN_GAME_GROUP)}
+      {group(GAME_PAGE_GROUP)}
 
       <PerfOverlaySection settings={s} blurAvailable={!!blur?.available} onChange={updateBlur} />
 

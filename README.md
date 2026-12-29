@@ -21,8 +21,9 @@ theme from the Quick Access Menu, with presets.
   background color and opacity, from fully transparent to solid.
 - **Theme controls in Quick Access**: change the Kitsune Midnight Glass options
   you use most while playing (menu, chat, dialog and notification opacity and color,
-  selection, in-game overlay options, main and accent color) without opening
-  CSS Loader.
+  selection, in-game overlay options and dim color, the game page's Play bar,
+  main and accent color) without opening CSS Loader. Custom colors are picked
+  in CSS Loader.
 - **Presets**: save the current setup (every theme option, custom colors and the
   blur settings) under a name, apply it later, overwrite or delete it.
 - **Reset to defaults**: restore every theme option and the blur settings.
