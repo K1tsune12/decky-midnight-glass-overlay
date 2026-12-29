@@ -60,7 +60,11 @@ const IN_GAME_GROUP: { title: Key; patches: string[] } = {
 };
 const GAME_PAGE_GROUP: { title: Key; patches: string[] } = {
   title: 'group.gamePage',
-  patches: ['Play Bar Style', 'Play Bar Opacity', 'Play Bar Blur Strength', 'Play Bar Blur Edge', 'Play Bar Tint'],
+  patches: ['Bars Color', 'Play Bar Style', 'Play Bar Opacity', 'Play Bar Blur Strength', 'Play Bar Blur Edge', 'Play Bar Tint'],
+};
+const FOOTER_GROUP: { title: Key; patches: string[] } = {
+  title: 'group.footer',
+  patches: ['Footer Style', 'Footer Opacity', 'Footer Blur Strength', 'Footer Blur Edge', 'Footer Tint', 'Hero Behind Footer'],
 };
 
 
@@ -246,6 +250,7 @@ function SettingsPanel() {
 
       {group(IN_GAME_GROUP)}
       {group(GAME_PAGE_GROUP)}
+      {group(FOOTER_GROUP)}
 
       <PerfOverlaySection settings={s} blurAvailable={!!blur?.available} onChange={updateBlur} />
 
